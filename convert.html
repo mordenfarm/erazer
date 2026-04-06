@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ER<span>A</span>ZE — Image Converter</title>
+<link rel="icon" type="image/png" href="https://i.ibb.co/TqFYzYGT/blackgiftlogo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Syne+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a href="index.html" class="logo">
+    <div class="logo-text">ER<span>A</span>ZE</div>
+    <div class="logo-tag">AI-Powered Tools</div>
+  </a>
+  <nav class="nav-desktop">
+    <a href="index.html" class="nav-link">Background Remover</a>
+    <a href="convert.html" class="nav-link active">Image Converter</a>
+    <a href="pdf-to-word.html" class="nav-link">PDF to Word</a>
+    <a href="word-to-pdf.html" class="nav-link">Word to PDF</a>
+  </nav>
+  <button class="menu-toggle">
+    <i class="fa-solid fa-bars"></i>
+  </button>
+  <div class="mobile-menu">
+    <a href="index.html" class="nav-link">Background Remover</a>
+    <a href="convert.html" class="nav-link active">Image Converter</a>
+    <a href="pdf-to-word.html" class="nav-link">PDF to Word</a>
+    <a href="word-to-pdf.html" class="nav-link">Word to PDF</a>
+  </div>
+</header>
+
+<div class="stage">
+  <!-- Input panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label">Select Image from Device / Drag &amp; Drop</div>
+    </div>
+
+    <div id="dropzone" class="dropzone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="dz-body">
+        <div class="dz-icon"><i class="fa-regular fa-image"></i></div>
+        <div class="dz-title">Drop your image</div>
+        <div class="dz-sub">PNG · JPG · WEBP · AVIF · Max 10MB</div>
+      </div>
+      <img id="input-img" class="preview-img" alt="Input">
+    </div>
+
+    <div class="conversion-options">
+      <div class="select-wrap">
+        <span class="select-label">Convert to:</span>
+        <select id="target-format">
+          <option value="image/png">PNG</option>
+          <option value="image/jpeg">JPG</option>
+          <option value="image/webp">WEBP</option>
+          <option value="image/avif">AVIF</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="process-btn" disabled>✦ Convert Image</button>
+      <button class="btn btn-ghost" id="reset-btn">Clear</button>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="divider">→</div>
+
+  <!-- Output panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label">Converted Image</div>
+    </div>
+
+    <div id="output-wrap" class="output-wrap">
+      <div class="output-empty" id="output-empty">
+        <div class="output-empty-inner">
+          <div class="empty-box"></div>
+          <div class="empty-label">Awaiting result</div>
+        </div>
+      </div>
+      <img id="output-img" class="output-img" alt="Result">
+      <div id="progress-overlay">
+        <div class="loader"></div>
+        <div class="prog-label" id="prog-label">Processing…</div>
+      </div>
+    </div>
+
+    <div class="controls" id="download-controls" style="display:none">
+      <a class="btn btn-download" id="dl-btn" download="converted-image">
+        <i class="fa-solid fa-download"></i> Download Image
+      </a>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-brand">
+    <img src="https://i.ibb.co/TqFYzYGT/blackgiftlogo.png" alt="Blackgift Tech Labs" class="footer-logo">
+    <span class="footer-text">Powered by <strong>BLACKGIFT TECH LABS</strong></span>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+<script>
+// DOM
+const dropzone    = document.getElementById('dropzone');
+const fileInput   = document.getElementById('file-input');
+const inputImg    = document.getElementById('input-img');
+const processBtn  = document.getElementById('process-btn');
+const resetBtn    = document.getElementById('reset-btn');
+const outputEmpty = document.getElementById('output-empty');
+const outputImg   = document.getElementById('output-img');
+const statusEl    = document.getElementById('status');
+const progressOverlay = document.getElementById('progress-overlay');
+const targetFormat = document.getElementById('target-format');
+const dlBtn = document.getElementById('dl-btn');
+
+let currentFile = null;
+let resultUrl = null;
+
+// File handling
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) return setStatus('Please upload an image file.', 'err');
+  if (file.size > 10 * 1024 * 1024) return setStatus('File too large. Max 10MB.', 'err');
+
+  if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+  outputImg.style.display = 'none';
+  outputEmpty.style.display = 'flex';
+  document.getElementById('download-controls').style.display = 'none';
+
+  currentFile = file;
+  const objUrl = URL.createObjectURL(file);
+  inputImg.src = objUrl;
+  inputImg.style.display = 'block';
+  dropzone.querySelector('.dz-body').style.visibility = 'hidden';
+  dropzone.querySelector('.dz-body').style.position = 'absolute';
+  processBtn.disabled = false;
+  setStatus(`Ready · ${file.name} · ${(file.size / 1024).toFixed(0)} KB`, '');
+}
+
+// Process
+processBtn.addEventListener('click', async () => {
+  if (!currentFile) return;
+  processBtn.disabled = true;
+  progressOverlay.classList.add('show');
+  setStatus('Converting…', '');
+
+  try {
+    const format = targetFormat.value;
+    const blob = await convertImage(currentFile, format);
+    resultUrl = URL.createObjectURL(blob);
+    outputImg.src = resultUrl;
+    outputImg.style.display = 'block';
+    outputEmpty.style.display = 'none';
+
+    dlBtn.href = resultUrl;
+    const ext = format.split('/')[1].replace('jpeg', 'jpg');
+    dlBtn.download = `converted-image.${ext}`;
+    document.getElementById('download-controls').style.display = 'flex';
+
+    const sizeKB = (blob.size/1024).toFixed(0);
+    statusEl.innerHTML = `<i class="fa-solid fa-check-to-slot"></i> Done — ${sizeKB} KB ${ext.toUpperCase()} ready`;
+    statusEl.className = 'ok';
+  } catch (err) {
+    setStatus('Error: ' + err.message, 'err');
+    console.error(err);
+  } finally {
+    progressOverlay.classList.remove('show');
+    processBtn.disabled = false;
+  }
+});
+
+async function convertImage(file, format) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Canvas toBlob failed'));
+      }, format, 0.9);
+    };
+    img.onerror = () => reject(new Error('Failed to load image'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// Reset
+resetBtn.addEventListener('click', () => {
+  currentFile = null;
+  fileInput.value = '';
+  inputImg.style.display = 'none';
+  inputImg.src = '';
+  dropzone.querySelector('.dz-body').style.visibility = '';
+  dropzone.querySelector('.dz-body').style.position = '';
+  outputImg.style.display = 'none';
+  outputEmpty.style.display = 'flex';
+  if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+  document.getElementById('download-controls').style.display = 'none';
+  processBtn.disabled = true;
+  setStatus('', '');
+});
+
+function setStatus(msg, type) {
+  statusEl.innerHTML = msg;
+  statusEl.className = type || '';
+}
+</script>
+</body>
+</html>
