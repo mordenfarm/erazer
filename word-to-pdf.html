@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ER<span>A</span>ZE — Word to PDF</title>
+<link rel="icon" type="image/png" href="https://i.ibb.co/TqFYzYGT/blackgiftlogo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Syne+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+<!-- mammoth.js to convert .docx to HTML -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<!-- jsPDF to convert HTML to PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  #doc-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: none;
+    background: #f5f5f5;
+    padding: 10px;
+    border-radius: 4px;
+    text-align: center;
+    overflow: auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="index.html" class="logo">
+    <div class="logo-text">ER<span>A</span>ZE</div>
+    <div class="logo-tag">AI-Powered Tools</div>
+  </a>
+  <nav class="nav-desktop">
+    <a href="index.html" class="nav-link">Background Remover</a>
+    <a href="convert.html" class="nav-link">Image Converter</a>
+    <a href="pdf-to-word.html" class="nav-link">PDF to Word</a>
+    <a href="word-to-pdf.html" class="nav-link active">Word to PDF</a>
+  </nav>
+  <button class="menu-toggle">
+    <i class="fa-solid fa-bars"></i>
+  </button>
+  <div class="mobile-menu">
+    <a href="index.html" class="nav-link">Background Remover</a>
+    <a href="convert.html" class="nav-link">Image Converter</a>
+    <a href="pdf-to-word.html" class="nav-link">PDF to Word</a>
+    <a href="word-to-pdf.html" class="nav-link active">Word to PDF</a>
+  </div>
+</header>
+
+<div class="stage">
+  <!-- Input panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label">Select Word Doc from Device / Drag &amp; Drop</div>
+    </div>
+
+    <div id="dropzone" class="dropzone">
+      <input type="file" id="file-input" accept=".doc,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword">
+      <div class="dz-body">
+        <div class="dz-icon" style="color: #2b579a;"><i class="fa-regular fa-file-word"></i></div>
+        <div class="dz-title">Drop your Word file</div>
+        <div class="dz-sub">DOC / DOCX · Max 10MB</div>
+      </div>
+      <div id="doc-preview">Word Doc Selected</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="process-btn" disabled>✦ Convert Word to PDF</button>
+      <button class="btn btn-ghost" id="reset-btn">Clear</button>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="divider">→</div>
+
+  <!-- Output panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label">Converted PDF</div>
+    </div>
+
+    <div id="output-wrap" class="output-wrap">
+      <div class="output-empty" id="output-empty">
+        <div class="output-empty-inner">
+          <div class="empty-box"></div>
+          <div class="empty-label">Awaiting result</div>
+        </div>
+      </div>
+      <div class="output-empty" id="converted-view" style="display:none">
+        <div class="output-empty-inner">
+           <div class="dz-icon" style="color: #e85d26;"><i class="fa-regular fa-file-pdf"></i></div>
+           <div class="empty-label">PDF document ready</div>
+        </div>
+      </div>
+      <div id="progress-overlay">
+        <div class="loader"></div>
+        <div class="prog-label" id="prog-label">Processing…</div>
+      </div>
+    </div>
+
+    <div class="controls" id="download-controls" style="display:none">
+      <a class="btn btn-download" id="dl-btn" download="converted.pdf">
+        <i class="fa-solid fa-download"></i> Download PDF Document
+      </a>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-brand">
+    <img src="https://i.ibb.co/TqFYzYGT/blackgiftlogo.png" alt="Blackgift Tech Labs" class="footer-logo">
+    <span class="footer-text">Powered by <strong>BLACKGIFT TECH LABS</strong></span>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+<script>
+// DOM
+const dropzone    = document.getElementById('dropzone');
+const fileInput   = document.getElementById('file-input');
+const docPreview  = document.getElementById('doc-preview');
+const processBtn  = document.getElementById('process-btn');
+const resetBtn    = document.getElementById('reset-btn');
+const outputEmpty = document.getElementById('output-empty');
+const convertedView = document.getElementById('converted-view');
+const statusEl    = document.getElementById('status');
+const progressOverlay = document.getElementById('progress-overlay');
+const dlBtn = document.getElementById('dl-btn');
+
+let currentFile = null;
+let resultUrl = null;
+
+// File handling
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  if (file.size > 10 * 1024 * 1024) return setStatus('File too large. Max 10MB.', 'err');
+
+  if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+  convertedView.style.display = 'none';
+  outputEmpty.style.display = 'flex';
+  document.getElementById('download-controls').style.display = 'none';
+
+  currentFile = file;
+  docPreview.textContent = `Word Doc Selected: ${file.name}`;
+  docPreview.style.display = 'block';
+  dropzone.querySelector('.dz-body').style.visibility = 'hidden';
+  dropzone.querySelector('.dz-body').style.position = 'absolute';
+  processBtn.disabled = false;
+  setStatus(`Ready · ${file.name} · ${(file.size / 1024).toFixed(0)} KB`, '');
+}
+
+// Process
+processBtn.addEventListener('click', async () => {
+  if (!currentFile) return;
+  processBtn.disabled = true;
+  progressOverlay.classList.add('show');
+  setStatus('Converting Word Doc…', '');
+
+  try {
+    const arrayBuffer = await currentFile.arrayBuffer();
+    const result = await mammoth.convertToHtml({arrayBuffer: arrayBuffer});
+    const html = result.value;
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    // Workaround for converting HTML to PDF on client-side
+    const container = document.createElement('div');
+    container.style.width = '190mm'; // Standard A4 width
+    container.style.padding = '10mm';
+    container.style.background = 'white';
+    container.style.color = 'black';
+    container.style.position = 'absolute';
+    container.style.left = '-9999px';
+    container.innerHTML = html;
+    document.body.appendChild(container);
+
+    await doc.html(container, {
+      callback: function (doc) {
+        const pdfBlob = doc.output('blob');
+        resultUrl = URL.createObjectURL(pdfBlob);
+
+        convertedView.style.display = 'flex';
+        outputEmpty.style.display = 'none';
+
+        dlBtn.href = resultUrl;
+        document.getElementById('download-controls').style.display = 'flex';
+
+        const sizeKB = (pdfBlob.size/1024).toFixed(0);
+        statusEl.innerHTML = `<i class="fa-solid fa-check-to-slot"></i> Done — ${sizeKB} KB PDF ready`;
+        statusEl.className = 'ok';
+
+        document.body.removeChild(container);
+        progressOverlay.classList.remove('show');
+        processBtn.disabled = false;
+      },
+      x: 10,
+      y: 10,
+      width: 190,
+      windowWidth: 800
+    });
+  } catch (err) {
+    setStatus('Error: ' + err.message, 'err');
+    console.error(err);
+    progressOverlay.classList.remove('show');
+    processBtn.disabled = false;
+  }
+});
+
+// Reset
+resetBtn.addEventListener('click', () => {
+  currentFile = null;
+  fileInput.value = '';
+  docPreview.style.display = 'none';
+  dropzone.querySelector('.dz-body').style.visibility = '';
+  dropzone.querySelector('.dz-body').style.position = '';
+  convertedView.style.display = 'none';
+  outputEmpty.style.display = 'flex';
+  if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+  document.getElementById('download-controls').style.display = 'none';
+  processBtn.disabled = true;
+  setStatus('', '');
+});
+
+function setStatus(msg, type) {
+  statusEl.innerHTML = msg;
+  statusEl.className = type || '';
+}
+</script>
+</body>
+</html>
